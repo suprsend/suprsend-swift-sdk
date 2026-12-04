@@ -139,6 +139,10 @@ extension URLRequest {
         url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.path } ?? ""
     }
 
+    var percentEncodedPath: String {
+        url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedPath } ?? ""
+    }
+
     var percentEncodedQuery: String {
         url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery } ?? ""
     }

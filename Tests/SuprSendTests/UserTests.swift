@@ -76,4 +76,63 @@ struct UserTests {
         #expect(push["$id_provider"] as? String == "apns")
         #expect(push["$device_id"] is String)
     }
+
+    @Test func setLocationPostsToActiveTenant() async throws {
+        let backend = MockBackend()
+        let user = await backend.identifiedClient(distinctID: "team/ada", tenantId: "tenant-a").user
+
+        let response = await user.setLocation(
+            lat: 12.9716,
+            lng: 77.5946,
+            accuracyMeters: 25,
+            recordedAt: Date(timeIntervalSince1970: 1_700_000_000),
+            permission: .whileUsing
+        )
+
+        #expect(response.status == .success)
+        let request = try #require(backend.requests.last)
+        #expect(request.httpMethod == "POST")
+        #expect(request.percentEncodedPath == "/v1/user/team%2Fada/tenant/tenant-a/location")
+
+        let body = try #require(request.jsonBody)
+        #expect(body["lat"] as? Double == 12.9716)
+        #expect(body["lng"] as? Double == 77.5946)
+        #expect(body["accuracy_m"] as? Double == 25)
+        #expect(body["recorded_at"] as? String == "2023-11-14T22:13:20.000Z")
+        #expect(body["permission"] as? String == "while_using")
+        #expect(body["device_id"] is String)
+        #expect(body["$insert_id"] is String)
+        #expect(body["$time"] is NSNumber)
+    }
+
+    @Test func setLocationDefaultsTenantAndOmitsPermission() async throws {
+        let backend = MockBackend()
+        let user = await backend.identifiedClient(distinctID: "ada").user
+
+        _ = await user.setLocation(lat: 0, lng: 0, accuracyMeters: 0)
+
+        let request = try #require(backend.requests.last)
+        #expect(request.percentEncodedPath == "/v1/user/ada/tenant/default/location")
+
+        let body = try #require(request.jsonBody)
+        #expect(body["permission"] == nil)
+        #expect((body["recorded_at"] as? String)?.isEmpty == false)
+    }
+
+    @Test func setLocationValidatesBeforeSending() async {
+        let backend = MockBackend()
+        let user = await backend.identifiedClient().user
+        let sentBefore = backend.requests.count
+
+        let responses = [
+            await user.setLocation(lat: 91, lng: 0, accuracyMeters: 10),
+            await user.setLocation(lat: 0, lng: -181, accuracyMeters: 10),
+            await user.setLocation(lat: 0, lng: 0, accuracyMeters: -1),
+            await user.setLocation(lat: .nan, lng: 0, accuracyMeters: 10),
+            await user.setLocation(lat: 0, lng: 0, accuracyMeters: .infinity),
+        ]
+
+        #expect(responses.allSatisfy { $0.error?.type == .validation })
+        #expect(backend.requests.count == sentBefore)
+    }
 }
