@@ -136,13 +136,15 @@ func userNotificationCenter(
 
 ### Installing SuprSend SDK in Notification Service
 
+> Use the same package manager for the extension as for your app. Mixing them can fail the build while linking, with errors like `Undefined symbol: SuprSend.SuprSendNotificationService`.
+
 **Swift Package Manager (SPM)**
 
 In Xcode, go to File > AddPackages to add a new dependency.
 
 In that search bar, add suprsend-swift-sdk project github url `https://github.com/suprsend/suprsend-swift-sdk` and keep the default version settings and click `Add Package` button.
 
-In second dialog box, select your Notification Service target from dropdown and click `Add Package` button.
+In second dialog box, add the `SuprSend` product to your Notification Service target and click `Add Package` button.
 
 **Cocoapods**
 
@@ -150,7 +152,20 @@ In second dialog box, select your Notification Service target from dropdown and 
 
 ```ruby
 target '<your_notification_service_name>' do
-  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.1'
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.2'
+end
+```
+
+CocoaPods builds the SDK for the extension with app-extension-only APIs, and the SDK uses `UIApplication.shared`, so the build fails with `'shared' is unavailable in application extensions`. Add this to your Podfile, or add the inner loop to your existing `post_install` block:
+
+```ruby
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    next unless target.name.start_with?('SuprSendSwift')
+    target.build_configurations.each do |config|
+      config.build_settings['APPLICATION_EXTENSION_API_ONLY'] = 'NO'
+    end
+  end
 end
 ```
 
@@ -170,7 +185,7 @@ Paste the below code in NotificationService.swift file. Replace `YOUR_PUBLIC_KEY
 // NotificationService.swift
 import UIKit
 import UserNotifications
-import SuprSendSwift
+import SuprSend // CocoaPods: import SuprSendSwift
 
 class NotificationService: SuprSendNotificationService {
     override func publicKey() -> String { "YOUR_PUBLIC_KEY" }
