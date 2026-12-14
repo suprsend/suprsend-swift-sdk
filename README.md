@@ -96,7 +96,7 @@ let response = await SuprSend.shared.changeTenant(tenantId: "TENANT_ID", pushTok
 
 | Properties      | Description                                                                                                                                                                                                                        |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| tenantId\*      | Tenant to switch to. Used by subsequent events, preferences requests and newly initialized feeds. Must be one of the tenants scoped in `userToken`.                                                                                |
+| tenantId        | Tenant to switch to. Used by subsequent events, preferences requests and newly initialized feeds. Must be one of the tenants scoped in `userToken`. Pass `nil` or an empty string to clear the active tenant, so later calls use the default tenant (from `2.1.3`). |
 | pushTokenAction | What to do with the device's push token. `.none` (default) leaves it attached to the current tenant. `.copy` attaches it to the new tenant as well. `.move` detaches it from the current tenant and attaches it to the new tenant. |
 
 **Returns:** `async -> APIResponse`
