@@ -21,12 +21,16 @@ In that search bar, add suprsend-swift-sdk project github url `https://github.co
 
 In second dialog box, select your project's target from dropdown and click `Add Package` button.
 
+> **Which product?** Add the `SuprSend` product and write `import SuprSend`. The `SuprSendSwift` product (from `2.1.2`) is the same SDK under the module name CocoaPods uses. Use it only for code that must build with both SPM and CocoaPods, and don't use the `SuprSend.` prefix there: write `SuprSendClient.shared` and `SuprSendSwift.Options` instead of `SuprSend.shared` and `SuprSend.Options`.
+>
+> Use the same package manager for your app and its Notification Service Extension. Mixing them can fail the build while linking, with errors like `Undefined symbol: SuprSend.SuprSendNotificationService`.
+
 ### Cocoapods
 
 **For SDK version `1.1.0` onwards**, add the SDK to your Podfile using the GitHub source and run `pod install`:
 
 ```ruby
-pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.1'
+pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.2'
 ```
 
 **For SDK versions till `1.0.1`**, add the SuprSendSwift SDK to your Podfile as `pod "SuprSendSwift"` and run `pod install` to install the SDK.

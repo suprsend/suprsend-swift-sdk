@@ -12,11 +12,20 @@ let package = Package(
         .library(
             name: "SuprSend",
             targets: ["SuprSend"]
+        ),
+        // Same SDK under the module name CocoaPods uses (`import SuprSendSwift`).
+        .library(
+            name: "SuprSendSwift",
+            targets: ["SuprSendSwift"]
         )
     ],
     targets: [
         .target(
             name: "SuprSend"
+        ),
+        .target(
+            name: "SuprSendSwift",
+            dependencies: ["SuprSend"]
         ),
         .testTarget(
             name: "SuprSendTests",
