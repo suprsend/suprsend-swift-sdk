@@ -99,19 +99,22 @@ extension User {
     }
 
     /// Increments a single user property by the given amount.
-    /// This method takes an `Int` value to increment by, and returns a promise that resolves with a response from the API, or rejects with an error if one occurs.
+    /// This method takes any number (`Int`, `Double`, `Float`, ...) to increment by, sent at that type's full
+    /// precision, and returns a promise that resolves with a response from the API, or rejects with an error if one occurs.
     /// - Parameter key: The key of the property to increment.
-    /// - Parameter value: The amount to increment the property by.
+    /// - Parameter value: The amount to increment the property by. Negative values decrement it.
     /// - Returns: A promise that resolves with a response from the API, or rejects with an error if one occurs.
-    public func increment(key: String, value: Float) async -> APIResponse {
+    public func increment<Number: Numeric & Encodable>(key: String, value: Number) async -> APIResponse {
         await increment(properties: [key: value])
     }
 
     /// Increments multiple user properties at once.
-    /// This method takes an array of key-value pairs representing the properties to increment, and returns a promise that resolves with a response from the API, or rejects with an error if one occurs.
-    /// - Parameter properties: An array of key-value pairs representing the properties to increment.
+    /// This method takes key-value pairs of property names and numbers (`Int`, `Double`, `Float`, ...) to increment
+    /// by, sent at that type's full precision, and returns a promise that resolves with a response from the API, or
+    /// rejects with an error if one occurs.
+    /// - Parameter properties: Key-value pairs of the properties to increment and the amounts to increment them by.
     /// - Returns: A promise that resolves with a response from the API, or rejects with an error if one occurs.
-    public func increment(properties: [String: Float]) async -> APIResponse {
+    public func increment<Number: Numeric & Encodable>(properties: [String: Number]) async -> APIResponse {
         let event = event(type: .add, properties: properties)
         return await triggerUserEvent(event)
     }

@@ -27,6 +27,20 @@ struct UserTests {
         #expect(events.allSatisfy { $0["tenant_id"] as? String == "tenant-a" })
     }
 
+    @Test func incrementKeepsFullPrecision() async throws {
+        let backend = MockBackend()
+        let user = await backend.identifiedClient().user
+
+        // Values a 32-bit Float can't hold (it rounds them to 123456792 and 1234567.875).
+        _ = await user.increment(key: "balance", value: 123456789)
+        _ = await user.increment(properties: ["amount": 1234567.89])
+
+        let events = backend.events
+        try #require(events.count == 2)
+        #expect(events[0]["$add"] as? [String: Int] == ["balance": 123456789])
+        #expect(events[1]["$add"] as? [String: Double] == ["amount": 1234567.89])
+    }
+
     @Test func reservedKeysAreDropped() async throws {
         let backend = MockBackend()
         let user = await backend.identifiedClient().user

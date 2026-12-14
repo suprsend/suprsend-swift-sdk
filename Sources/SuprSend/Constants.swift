@@ -21,7 +21,7 @@ enum Constants {
 
     static let sdkName = "suprsend-swift-sdk"
 
-    static let sdkVersion = "2.1.2"
+    static let sdkVersion = "2.1.3"
 
     static let expiryKeyJWT = "exp"
 

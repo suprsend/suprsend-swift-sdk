@@ -65,12 +65,8 @@ struct ClientTests {
         #expect(client.tenantId == "tenant-a")
     }
 
-    @Test func changeTenantValidatesAndSwitches() async {
+    @Test func changeTenantSwitchesAndClears() async {
         let client = SuprSendClient(publicKey: MockBackend.publicKey)
-
-        let empty = await client.changeTenant(tenantId: "")
-        #expect(empty.error?.type == .validation)
-        #expect(client.tenantId == nil)
 
         let switched = await client.changeTenant(tenantId: "tenant-a")
         #expect(switched.status == .success)
@@ -79,6 +75,14 @@ struct ClientTests {
         let moved = await client.changeTenant(tenantId: "tenant-b", pushTokenAction: .move)
         #expect(moved.status == .success)
         #expect(client.tenantId == "tenant-b")
+
+        // nil or blank clears the tenant, as on Android.
+        for cleared in [nil, "", "  "] as [String?] {
+            _ = await client.changeTenant(tenantId: "tenant-a")
+            let response = await client.changeTenant(tenantId: cleared)
+            #expect(response.status == .success)
+            #expect(client.tenantId == nil)
+        }
     }
 
     @Test func expiringUserTokenIsRefreshedBeforeRequest() async {
