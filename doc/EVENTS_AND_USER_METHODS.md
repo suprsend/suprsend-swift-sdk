@@ -146,12 +146,12 @@ await SuprSend.shared.user.setOnce(properties: ["first_login": "2021-11-02", "DO
 
 #### Increment
 
-Add the given amount to an existing user property. If the user does not already have the associated property, the amount will be added to zero. To reduce a property, provide a negative number as the value.
+Add the given amount to an existing user property. If the user does not already have the associated property, the amount will be added to zero. To reduce a property, provide a negative number as the value. The amount can be any number type (`Int`, `Double`, `Float`, ...) and is sent at that type's full precision (before `2.1.3` it was rounded to `Float`, about 7 significant digits).
 
 ```swift
 // syntax
-await SuprSend.shared.user.increment(key: String, value: Int)
-await SuprSend.shared.user.increment(properties: [String: Int])
+await SuprSend.shared.user.increment(key: String, value: Number)            // Int, Double, Float, ...
+await SuprSend.shared.user.increment(properties: [String: Number])
 
 // example
 await SuprSend.shared.user.increment(key: "login_count", value: 1);

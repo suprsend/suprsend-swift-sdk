@@ -27,6 +27,20 @@ struct UserTests {
         #expect(events.allSatisfy { $0["tenant_id"] as? String == "tenant-a" })
     }
 
+    @Test func incrementKeepsFullPrecision() async throws {
+        let backend = MockBackend()
+        let user = await backend.identifiedClient().user
+
+        // Values a 32-bit Float can't hold (it rounds them to 123456792 and 1234567.875).
+        _ = await user.increment(key: "balance", value: 123456789)
+        _ = await user.increment(properties: ["amount": 1234567.89])
+
+        let events = backend.events
+        try #require(events.count == 2)
+        #expect(events[0]["$add"] as? [String: Int] == ["balance": 123456789])
+        #expect(events[1]["$add"] as? [String: Double] == ["amount": 1234567.89])
+    }
+
     @Test func reservedKeysAreDropped() async throws {
         let backend = MockBackend()
         let user = await backend.identifiedClient().user
@@ -52,6 +66,21 @@ struct UserTests {
         #expect(email.error?.type == .validation)
         #expect(sms.error?.type == .validation)
         #expect(whatsapp.error?.type == .validation)
+        #expect(backend.requests.count == sentBefore)
+    }
+
+    @Test func addiOSPushRejectsBlankToken() async {
+        let backend = MockBackend()
+        let client = await backend.identifiedClient()
+        let sentBefore = backend.requests.count
+
+        for blank in ["", "   ", "\n"] {
+            let response = await client.user.addiOSPush(blank)
+            #expect(response.error?.type == .validation)
+            #expect(response.error?.message == "APNs token is missing")
+        }
+        // A blank token must not become the device token identify and changeTenant attach.
+        #expect(client.deviceToken == nil)
         #expect(backend.requests.count == sentBefore)
     }
 

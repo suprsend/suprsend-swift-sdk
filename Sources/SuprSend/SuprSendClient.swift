@@ -168,13 +168,18 @@ public class SuprSendClient: NSObject {
     ///     the user's token scopes multiple tenants, switch between them at
     ///     runtime with ``changeTenant(tenantId:pushTokenAction:)`` — no re-identify needed.
     ///   - options: Authenticate Options
-    /// - Returns: Respnose from the API call
+    /// - Returns: Respnose from the API call. A blank `distinctID` returns a
+    ///   validation error and sends nothing.
     public func identify(
         distinctID: String,
         userToken: String? = nil,
         tenantId: String? = nil,
         options: AuthenticateOptions? = nil
     ) async -> APIResponse {
+
+        guard !Utils.shared.isBlank(distinctID) else {
+            return .error(.init(type: .validation, message: "distinctId is missing"))
+        }
 
         guard (self.distinctID == nil || distinctID == self.distinctID) else {
             return .error(
@@ -264,7 +269,8 @@ public class SuprSendClient: NSObject {
     ///   reflect the new tenant. Re-fetch preferences (``Preferences/getPreferences(args:)``)
     ///   to load the new tenant's data.
     /// - Parameters:
-    ///   - tenantId: The tenant to switch to.
+    ///   - tenantId: The tenant to switch to. `nil` or a blank string clears
+    ///     the active tenant, so later calls use the default tenant.
     ///   - pushTokenAction: What to do with the device's push token. `.none`
     ///     (default) leaves it attached to the current tenant; `.copy` attaches
     ///     it to the new tenant as well; `.move` detaches it from the current
@@ -276,12 +282,12 @@ public class SuprSendClient: NSObject {
     ///   that error, so the session never ends up on a tenant without the
     ///   token the caller asked for.
     @objc public func changeTenant(
-        tenantId: String,
+        tenantId: String?,
         pushTokenAction: PushTokenAction = .none
     ) async -> APIResponse {
-        guard !tenantId.isEmpty else {
-            return .error(.init(type: .validation, message: "tenantId is missing or invalid"))
-        }
+        // nil or blank clears the tenant, as on Android.
+        let isBlank = tenantId?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true
+        let newTenantId = isBlank ? nil : tenantId
 
         let identified = isIdentified(checkUserToken: false)
         if !identified {
@@ -291,7 +297,7 @@ public class SuprSendClient: NSObject {
         let oldTenantId = self.tenantId
         let attachPush = pushTokenAction != .none
             && identified
-            && oldTenantId != tenantId
+            && oldTenantId != newTenantId
             && push.pushSubscribed()
 
         if attachPush, pushTokenAction == .move {
@@ -301,7 +307,7 @@ public class SuprSendClient: NSObject {
             }
         }
 
-        self.tenantId = tenantId
+        self.tenantId = newTenantId
 
         if attachPush {
             let updateResp = await push.updatePushSubscription()
@@ -324,12 +330,17 @@ public class SuprSendClient: NSObject {
     ///   - tenantId: Tenant to attribute this single event to. When `nil` the
     ///     global ``tenantId`` is used. Scoping one event this way does not
     ///     change the session tenant — use ``changeTenant(tenantId:pushTokenAction:)`` for that.
-    /// - Returns: Response from the API call
+    /// - Returns: Response from the API call. A blank `event` name returns a
+    ///   validation error and sends nothing.
     public func track(
         event: String,
         properties: EventProperty? = nil,
         tenantId: String? = nil
     ) async -> APIResponse {
+        guard !Utils.shared.isBlank(event) else {
+            return .error(.init(type: .validation, message: "event name is missing"))
+        }
+
         let validatedProperties: EventProperty
         if let properties {
             validatedProperties = Utils.shared.validateObjData(data: properties)
