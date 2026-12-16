@@ -79,7 +79,7 @@ struct UserTests {
 
     @Test func setLocationPostsToActiveTenant() async throws {
         let backend = MockBackend()
-        let user = await backend.identifiedClient(distinctID: "team/ada", tenantId: "tenant-a").user
+        let user = await backend.identifiedClient(distinctID: "team/ada", tenantId: "tenant a+b").user
 
         let response = await user.setLocation(
             lat: 12.9716,
@@ -92,7 +92,8 @@ struct UserTests {
         #expect(response.status == .success)
         let request = try #require(backend.requests.last)
         #expect(request.httpMethod == "POST")
-        #expect(request.percentEncodedPath == "/v1/user/team%2Fada/tenant/tenant-a/location")
+        #expect(request.percentEncodedPath == "/v1/user/team%2Fada/location")
+        #expect(request.percentEncodedQuery == "tenant_id=tenant%20a%2Bb")
 
         let body = try #require(request.jsonBody)
         #expect(body["lat"] as? Double == 12.9716)
@@ -105,14 +106,16 @@ struct UserTests {
         #expect(body["$time"] is NSNumber)
     }
 
-    @Test func setLocationDefaultsTenantAndOmitsPermission() async throws {
+    @Test func setLocationOmitsTenantAndPermissionWhenNotSet() async throws {
         let backend = MockBackend()
         let user = await backend.identifiedClient(distinctID: "ada").user
 
         _ = await user.setLocation(lat: 0, lng: 0, accuracyMeters: 0)
 
         let request = try #require(backend.requests.last)
-        #expect(request.percentEncodedPath == "/v1/user/ada/tenant/default/location")
+        // No tenant: tenant_id is left out.
+        #expect(request.percentEncodedPath == "/v1/user/ada/location")
+        #expect(request.percentEncodedQuery.isEmpty)
 
         let body = try #require(request.jsonBody)
         #expect(body["permission"] == nil)

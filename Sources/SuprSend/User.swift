@@ -410,8 +410,11 @@ extension User {
             permission: permission
         )
 
-        let tenantId = config.tenantId.flatMap { $0.isEmpty ? nil : $0 } ?? "default"
-        let path = "v1/user/\(Utils.shared.encodeURIComponent(distinctID))/tenant/\(Utils.shared.encodeURIComponent(tenantId))/location"
+        // tenant_id goes in the query string, and only when a tenant is set.
+        var path = "v1/user/\(Utils.shared.encodeURIComponent(distinctID))/location"
+        if let tenantId = config.tenantId, !tenantId.isEmpty {
+            path += "?tenant_id=\(Utils.shared.encodeURIComponent(tenantId))"
+        }
 
         return await config.client().request(reqData: .init(path: path, payload: .init(payload), type: .post))
     }
