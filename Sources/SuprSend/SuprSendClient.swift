@@ -168,13 +168,18 @@ public class SuprSendClient: NSObject {
     ///     the user's token scopes multiple tenants, switch between them at
     ///     runtime with ``changeTenant(tenantId:pushTokenAction:)`` — no re-identify needed.
     ///   - options: Authenticate Options
-    /// - Returns: Respnose from the API call
+    /// - Returns: Respnose from the API call. A blank `distinctID` returns a
+    ///   validation error and sends nothing.
     public func identify(
         distinctID: String,
         userToken: String? = nil,
         tenantId: String? = nil,
         options: AuthenticateOptions? = nil
     ) async -> APIResponse {
+
+        guard !Utils.shared.isBlank(distinctID) else {
+            return .error(.init(type: .validation, message: "distinctId is missing"))
+        }
 
         guard (self.distinctID == nil || distinctID == self.distinctID) else {
             return .error(
@@ -325,12 +330,17 @@ public class SuprSendClient: NSObject {
     ///   - tenantId: Tenant to attribute this single event to. When `nil` the
     ///     global ``tenantId`` is used. Scoping one event this way does not
     ///     change the session tenant — use ``changeTenant(tenantId:pushTokenAction:)`` for that.
-    /// - Returns: Response from the API call
+    /// - Returns: Response from the API call. A blank `event` name returns a
+    ///   validation error and sends nothing.
     public func track(
         event: String,
         properties: EventProperty? = nil,
         tenantId: String? = nil
     ) async -> APIResponse {
+        guard !Utils.shared.isBlank(event) else {
+            return .error(.init(type: .validation, message: "event name is missing"))
+        }
+
         let validatedProperties: EventProperty
         if let properties {
             validatedProperties = Utils.shared.validateObjData(data: properties)

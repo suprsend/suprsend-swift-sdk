@@ -99,6 +99,11 @@ final class Utils: Sendable {
         key.hasPrefix("$") || key.lowercased().hasPrefix("ss_")
     }
 
+    /// Empty, or only whitespace and newlines.
+    func isBlank(_ value: String) -> Bool {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     func validateEmail(email: String) -> Bool {
         return email.range(of: Constants.emailRegex, options: .regularExpression) != nil
     }

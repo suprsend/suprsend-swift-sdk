@@ -193,7 +193,12 @@ extension User {
     /// This method takes a `String` value representing the push notification token, and returns a promise that resolves with a response from the API, or rejects with an error if one occurs.
     /// - Parameter token: The push notification token to add for this user.
     /// - Returns: A promise that resolves with a response from the API, or rejects with an error if one occurs.
+    ///   A blank token returns a validation error and sends nothing.
     public func addiOSPush(_ token: String) async -> APIResponse {
+        guard !Utils.shared.isBlank(token) else {
+            return .error(.init(type: .validation, message: "APNs token is missing"))
+        }
+
         let event = event(
             type: .append,
             properties: [
