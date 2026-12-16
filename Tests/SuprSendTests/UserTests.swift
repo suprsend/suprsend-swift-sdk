@@ -69,6 +69,21 @@ struct UserTests {
         #expect(backend.requests.count == sentBefore)
     }
 
+    @Test func addiOSPushRejectsBlankToken() async {
+        let backend = MockBackend()
+        let client = await backend.identifiedClient()
+        let sentBefore = backend.requests.count
+
+        for blank in ["", "   ", "\n"] {
+            let response = await client.user.addiOSPush(blank)
+            #expect(response.error?.type == .validation)
+            #expect(response.error?.message == "APNs token is missing")
+        }
+        // A blank token must not become the device token identify and changeTenant attach.
+        #expect(client.deviceToken == nil)
+        #expect(backend.requests.count == sentBefore)
+    }
+
     @Test func channelMethodsSendChannelKeys() async throws {
         let backend = MockBackend()
         let user = await backend.identifiedClient().user

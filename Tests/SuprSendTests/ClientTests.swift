@@ -65,6 +65,29 @@ struct ClientTests {
         #expect(client.tenantId == "tenant-a")
     }
 
+    @Test func identifyAndTrackRejectBlankInput() async {
+        let backend = MockBackend()
+        let client = backend.client()
+
+        for blank in ["", "   ", "\n"] {
+            let response = await client.identify(distinctID: blank, tenantId: "tenant-a")
+            #expect(response.error?.type == .validation)
+            #expect(response.error?.message == "distinctId is missing")
+        }
+        #expect(client.distinctID == nil)
+        #expect(client.tenantId == nil)
+        #expect(backend.requests.isEmpty)
+
+        _ = await client.identify(distinctID: "user-\(UUID().uuidString)")
+        let sentBefore = backend.requests.count
+        for blank in ["", "   ", "\n"] {
+            let response = await client.track(event: blank)
+            #expect(response.error?.type == .validation)
+            #expect(response.error?.message == "event name is missing")
+        }
+        #expect(backend.requests.count == sentBefore)
+    }
+
     @Test func changeTenantSwitchesAndClears() async {
         let client = SuprSendClient(publicKey: MockBackend.publicKey)
 
