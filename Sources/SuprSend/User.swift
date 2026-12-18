@@ -374,4 +374,56 @@ extension User {
         let event = event(type: .set, properties: [.timezone: timezone])
         return await triggerUserEvent(event)
     }
+
+    /// Sends the user's location for the active tenant, or the `default` tenant if none is set.
+    /// The active tenant is the one set in ``SuprSendClient/identify(distinctID:userToken:tenantId:options:)``
+    /// or ``SuprSendClient/changeTenant(tenantId:pushTokenAction:)``. When using a userToken, it must be in the token's `scope.tenant_id`.
+    /// - Parameters:
+    ///   - lat: Latitude, between -90 and 90.
+    ///   - lng: Longitude, between -180 and 180.
+    ///   - accuracyMeters: Accuracy radius in meters, 0 or more. Locations less accurate than 500 meters are accepted but dropped by SuprSend.
+    ///   - recordedAt: When the location was captured. Defaults to now.
+    ///   - permission: The app's location permission state, if known.
+    /// - Returns: The response from the API, or a validation error if any value is out of range.
+    public func setLocation(
+        lat: Double,
+        lng: Double,
+        accuracyMeters: Double,
+        recordedAt: Date = Date(),
+        permission: LocationPermission? = nil
+    ) async -> APIResponse {
+        guard (-90...90).contains(lat) else {
+            return .error(.init(type: .validation, message: "lat must be a number between -90 and 90"))
+        }
+
+        guard (-180...180).contains(lng) else {
+            return .error(.init(type: .validation, message: "lng must be a number between -180 and 180"))
+        }
+
+        guard accuracyMeters.isFinite, accuracyMeters >= 0 else {
+            return .error(
+                .init(
+                    type: .validation,
+                    message: "accuracyMeters must be a number greater than or equal to 0"))
+        }
+
+        let payload = LocationPayload(
+            lat: lat,
+            lng: lng,
+            accuracyMeters: accuracyMeters,
+            recordedAt: Utils.shared.isoString(recordedAt),
+            deviceID: getDeviceID(),
+            insertID: UUID().uuidString,
+            time: Utils.shared.epochMs(),
+            permission: permission
+        )
+
+        // tenant_id goes in the query string, and only when a tenant is set.
+        var path = "v1/user/\(Utils.shared.encodeURIComponent(distinctID))/location"
+        if let tenantId = config.tenantId, !tenantId.isEmpty {
+            path += "?tenant_id=\(Utils.shared.encodeURIComponent(tenantId))"
+        }
+
+        return await config.client().request(reqData: .init(path: path, payload: .init(payload), type: .post))
+    }
 }

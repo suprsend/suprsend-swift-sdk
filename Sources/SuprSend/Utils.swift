@@ -21,6 +21,25 @@ final class Utils: Sendable {
         Int64((date.timeIntervalSince1970 * 1000).rounded())
     }
 
+    private static let isoFormatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    func isoString(_ date: Date) -> String {
+        Self.isoFormatter.string(from: date)
+    }
+
+    // Same set as JS encodeURIComponent; .urlPathAllowed leaves `/` raw, which would split the path.
+    private static let uriComponentAllowed = CharacterSet(
+        charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()"
+    )
+
+    func encodeURIComponent(_ value: String) -> String {
+        value.addingPercentEncoding(withAllowedCharacters: Self.uriComponentAllowed) ?? value
+    }
+
     // URLComponents leaves `+` raw, which servers decode as a space; encode it like web's URLSearchParams.
     func setQueryItems(_ items: [URLQueryItem], on components: inout URLComponents) {
         components.queryItems = items
