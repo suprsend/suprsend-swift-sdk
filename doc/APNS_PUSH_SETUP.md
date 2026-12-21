@@ -152,7 +152,7 @@ In second dialog box, add the `SuprSend` product to your Notification Service ta
 
 ```ruby
 target '<your_notification_service_name>' do
-  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.3'
+  pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
 end
 ```
 
