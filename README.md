@@ -30,7 +30,7 @@ In second dialog box, select your project's target from dropdown and click `Add 
 **For SDK version `1.1.0` onwards**, add the SDK to your Podfile using the GitHub source and run `pod install`:
 
 ```ruby
-pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.1.2'
+pod 'SuprSendSwift', :git => 'https://github.com/suprsend/suprsend-swift-sdk.git', :tag => '2.2.0'
 ```
 
 **For SDK versions till `1.0.1`**, add the SuprSendSwift SDK to your Podfile as `pod "SuprSendSwift"` and run `pod install` to install the SDK.
@@ -96,7 +96,7 @@ let response = await SuprSend.shared.changeTenant(tenantId: "TENANT_ID", pushTok
 
 | Properties      | Description                                                                                                                                                                                                                        |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| tenantId\*      | Tenant to switch to. Used by subsequent events, preferences requests and newly initialized feeds. Must be one of the tenants scoped in `userToken`.                                                                                |
+| tenantId        | Tenant to switch to. Used by subsequent events, preferences requests and newly initialized feeds. Must be one of the tenants scoped in `userToken`. Pass `nil` or an empty string to clear the active tenant, so later calls use the default tenant (from `2.2.0`). |
 | pushTokenAction | What to do with the device's push token. `.none` (default) leaves it attached to the current tenant. `.copy` attaches it to the new tenant as well. `.move` detaches it from the current tenant and attaches it to the new tenant. |
 
 **Returns:** `async -> APIResponse`

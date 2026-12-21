@@ -65,12 +65,31 @@ struct ClientTests {
         #expect(client.tenantId == "tenant-a")
     }
 
-    @Test func changeTenantValidatesAndSwitches() async {
-        let client = SuprSendClient(publicKey: MockBackend.publicKey)
+    @Test func identifyAndTrackRejectBlankInput() async {
+        let backend = MockBackend()
+        let client = backend.client()
 
-        let empty = await client.changeTenant(tenantId: "")
-        #expect(empty.error?.type == .validation)
+        for blank in ["", "   ", "\n"] {
+            let response = await client.identify(distinctID: blank, tenantId: "tenant-a")
+            #expect(response.error?.type == .validation)
+            #expect(response.error?.message == "distinctId is missing")
+        }
+        #expect(client.distinctID == nil)
         #expect(client.tenantId == nil)
+        #expect(backend.requests.isEmpty)
+
+        _ = await client.identify(distinctID: "user-\(UUID().uuidString)")
+        let sentBefore = backend.requests.count
+        for blank in ["", "   ", "\n"] {
+            let response = await client.track(event: blank)
+            #expect(response.error?.type == .validation)
+            #expect(response.error?.message == "event name is missing")
+        }
+        #expect(backend.requests.count == sentBefore)
+    }
+
+    @Test func changeTenantSwitchesAndClears() async {
+        let client = SuprSendClient(publicKey: MockBackend.publicKey)
 
         let switched = await client.changeTenant(tenantId: "tenant-a")
         #expect(switched.status == .success)
@@ -79,6 +98,14 @@ struct ClientTests {
         let moved = await client.changeTenant(tenantId: "tenant-b", pushTokenAction: .move)
         #expect(moved.status == .success)
         #expect(client.tenantId == "tenant-b")
+
+        // nil or blank clears the tenant, as on Android.
+        for cleared in [nil, "", "  "] as [String?] {
+            _ = await client.changeTenant(tenantId: "tenant-a")
+            let response = await client.changeTenant(tenantId: cleared)
+            #expect(response.status == .success)
+            #expect(client.tenantId == nil)
+        }
     }
 
     @Test func expiringUserTokenIsRefreshedBeforeRequest() async {
