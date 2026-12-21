@@ -384,13 +384,15 @@ extension User {
     ///   - accuracyMeters: Accuracy radius in meters, 0 or more. Locations less accurate than 500 meters are accepted but dropped by SuprSend.
     ///   - recordedAt: When the location was captured. Defaults to now.
     ///   - permission: The app's location permission state, if known.
+    ///   - precision: The location precision the user granted, as iOS reports it: `fullAccuracy` or `reducedAccuracy`. Sent as passed.
     /// - Returns: The response from the API, or a validation error if any value is out of range.
     public func setLocation(
         lat: Double,
         lng: Double,
         accuracyMeters: Double,
         recordedAt: Date = Date(),
-        permission: LocationPermission? = nil
+        permission: LocationPermission? = nil,
+        precision: String? = nil
     ) async -> APIResponse {
         guard (-90...90).contains(lat) else {
             return .error(.init(type: .validation, message: "lat must be a number between -90 and 90"))
@@ -415,7 +417,8 @@ extension User {
             deviceID: getDeviceID(),
             insertID: UUID().uuidString,
             time: Utils.shared.epochMs(),
-            permission: permission
+            permission: permission,
+            precision: precision
         )
 
         // tenant_id goes in the query string, and only when a tenant is set.

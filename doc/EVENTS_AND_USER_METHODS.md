@@ -85,7 +85,8 @@ await SuprSend.shared.user.setLocation(
     lng: Double,
     accuracyMeters: Double,
     recordedAt: Date = Date(),
-    permission: LocationPermission? = nil
+    permission: LocationPermission? = nil,
+    precision: String? = nil
 )
 
 // example, inside CLLocationManagerDelegate
@@ -97,7 +98,8 @@ func locationManager(_ manager: CLLocationManager, didUpdateLocations locations:
             lng: location.coordinate.longitude,
             accuracyMeters: location.horizontalAccuracy,
             recordedAt: location.timestamp,
-            permission: manager.authorizationStatus == .authorizedAlways ? .always : .whileUsing
+            permission: manager.authorizationStatus == .authorizedAlways ? .always : .whileUsing,
+            precision: manager.accuracyAuthorization == .fullAccuracy ? "fullAccuracy" : "reducedAccuracy"
         )
     }
 }
@@ -109,7 +111,8 @@ func locationManager(_ manager: CLLocationManager, didUpdateLocations locations:
 | lng\*            | Longitude, between -180 and 180.                                                                                                                        |
 | accuracyMeters\* | Accuracy radius in meters, must be 0 or more. Locations with accuracy worse than 500 meters are accepted but dropped by SuprSend as low accuracy.       |
 | recordedAt       | Time the location was captured. Defaults to the current time.                                                                                           |
-| permission       | Location permission state: `.always`, `.whileUsing`, `.denied`, `.restricted`, `.prompt` or `.unknown`. Omitted from the request when not passed.       |
+| permission       | Location permission state: `.always`, `.whileUsing`, `.granted`, `.denied`, `.restricted`, `.prompt` or `.unknown`. Omitted from the request when not passed. |
+| precision        | The location precision the user granted: as iOS reports it in `accuracyAuthorization`: `fullAccuracy` or `reducedAccuracy`. Sent as passed and not validated. Omitted from the request when not passed. |
 
 > **Warning**
 > If you are using a userToken, make sure the active tenant is included in the `scope.tenant_id` key while creating [userToken](https://docs.suprsend.com/docs/client-authentication#2-creating-signed-user-jwt-token), else an error will be thrown due to scope mismatch.

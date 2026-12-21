@@ -115,7 +115,8 @@ struct UserTests {
             lng: 77.5946,
             accuracyMeters: 25,
             recordedAt: Date(timeIntervalSince1970: 1_700_000_000),
-            permission: .whileUsing
+            permission: .whileUsing,
+            precision: "fullAccuracy"
         )
 
         #expect(response.status == .success)
@@ -130,9 +131,22 @@ struct UserTests {
         #expect(body["accuracy_m"] as? Double == 25)
         #expect(body["recorded_at"] as? String == "2023-11-14T22:13:20.000Z")
         #expect(body["permission"] as? String == "while_using")
+        #expect(body["precision"] as? String == "fullAccuracy")
         #expect(body["device_id"] is String)
         #expect(body["$insert_id"] is String)
         #expect(body["$time"] is NSNumber)
+    }
+
+    @Test func setLocationSendsGrantedAndPrecisionAsPassed() async throws {
+        let backend = MockBackend()
+        let user = await backend.identifiedClient().user
+
+        _ = await user.setLocation(lat: 1, lng: 2, accuracyMeters: 3, permission: .granted, precision: "")
+        _ = await user.setLocation(lat: 1, lng: 2, accuracyMeters: 3, permission: .granted, precision: "reducedAccuracy")
+
+        let bodies = try backend.requests.suffix(2).map { try #require($0.jsonBody) }
+        #expect(bodies.map { $0["permission"] as? String } == ["granted", "granted"])
+        #expect(bodies.map { $0["precision"] as? String } == ["", "reducedAccuracy"])
     }
 
     @Test func setLocationOmitsTenantAndPermissionWhenNotSet() async throws {
@@ -148,6 +162,7 @@ struct UserTests {
 
         let body = try #require(request.jsonBody)
         #expect(body["permission"] == nil)
+        #expect(body["precision"] == nil)
         #expect((body["recorded_at"] as? String)?.isEmpty == false)
     }
 

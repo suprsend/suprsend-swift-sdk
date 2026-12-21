@@ -1,13 +1,15 @@
 import Foundation
 
 /// The location permission state reported with
-/// ``User/setLocation(lat:lng:accuracyMeters:recordedAt:permission:)``.
+/// ``User/setLocation(lat:lng:accuracyMeters:recordedAt:permission:precision:)``.
 /// Mirrors `permission` in suprsend-web-sdk.
 public enum LocationPermission: String, Encodable {
     /// The app can use location at any time (`authorizedAlways`).
     case always
     /// The app can use location only while in use (`authorizedWhenInUse`).
     case whileUsing = "while_using"
+    /// Location access is granted, without saying whether it is always or only while in use.
+    case granted
     /// The user denied location access.
     case denied
     /// Location access is restricted, for example by parental controls.
@@ -27,6 +29,7 @@ struct LocationPayload: Encodable {
     let insertID: String
     let time: Int64
     let permission: LocationPermission?
+    let precision: String?
 
     enum CodingKeys: String, CodingKey {
         case lat
@@ -37,5 +40,6 @@ struct LocationPayload: Encodable {
         case insertID = "$insert_id"
         case time = "$time"
         case permission
+        case precision
     }
 }
