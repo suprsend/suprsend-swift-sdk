@@ -16,8 +16,11 @@ struct HomeScreen: View {
     private let samplePushToken = "sample-apns-device-token"
 
     private var canSwitchTenant: Bool {
-        let trimmed = tenantInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty && trimmed != tenantID
+        trimmedTenantInput != tenantID
+    }
+
+    private var trimmedTenantInput: String {
+        tenantInput.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     var body: some View {
@@ -110,7 +113,7 @@ struct HomeScreen: View {
                     )
 
                 Button(action: switchTenant) {
-                    Text("Switch")
+                    Text(trimmedTenantInput.isEmpty ? "Clear" : "Switch")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundColor(.white)
                         .padding(.horizontal, 16)
@@ -128,12 +131,12 @@ struct HomeScreen: View {
     }
 
     private func switchTenant() {
-        let trimmed = tenantInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != tenantID else { return }
+        let trimmed = trimmedTenantInput
+        guard trimmed != tenantID else { return }
 
         Task { @MainActor in
             let response = await SuprSend.shared.changeTenant(
-                tenantId: trimmed,
+                tenantId: trimmed.isEmpty ? nil : trimmed,
                 pushTokenAction: .move
             )
             guard response.status == .success else {
@@ -144,7 +147,7 @@ struct HomeScreen: View {
 
             inboxViewModel.reconnectAndRefresh()
 
-            ToastCenter.shared.show("Switched to tenant \(trimmed)")
+            ToastCenter.shared.show(trimmed.isEmpty ? "Tenant cleared" : "Switched to tenant \(trimmed)")
         }
     }
 
@@ -279,6 +282,39 @@ struct HomeScreen: View {
                 testButton("set timezone") {
                     await SuprSend.shared.user.setTimezone("America/Los_Angeles")
                 }
+            }
+            HStack(spacing: 8) {
+                Button(action: setCurrentLocation) {
+                    Text("set location (current)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.primary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(Color(.systemBackground))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(Color(.systemGray4), lineWidth: 1)
+                        )
+                }
+            }
+        }
+    }
+
+    private func setCurrentLocation() {
+        Task { @MainActor in
+            do {
+                let fix = try await CurrentLocation.shared.fetch()
+                let r = await SuprSend.shared.user.setLocation(
+                    lat: fix.location.coordinate.latitude,
+                    lng: fix.location.coordinate.longitude,
+                    accuracyMeters: fix.location.horizontalAccuracy,
+                    recordedAt: fix.location.timestamp,
+                    permission: fix.permission,
+                    precision: fix.precision
+                )
+                ToastCenter.shared.show(r.status == .error ? (r.error?.message ?? "set location failed") : "set location ok")
+            } catch {
+                ToastCenter.shared.show(error.localizedDescription)
             }
         }
     }
