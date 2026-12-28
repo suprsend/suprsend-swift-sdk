@@ -22,8 +22,8 @@ struct PreferencesTests {
         let marketing = try #require(Self.category("marketing", in: loaded))
         #expect(marketing.digestSchedule?.weekdays?.value == [.monday, .friday])
         #expect(marketing.digestSchedule?.time?.editPolicy == .editable)
-        #expect(marketing.properties?.value == .string("us"))
-        #expect(marketing.properties?.choices?.count == 2)
+        #expect(marketing.propertyList?.first?.value == .string("us"))
+        #expect(marketing.propertyList?.first?.choices?.count == 2)
 
         let second = await preferences.getPreferences()
         #expect(second.status == .error)
@@ -202,6 +202,112 @@ struct PreferencesTests {
         #expect(channels.body?.channelPreferences?.first?.isRestricted == true)
     }
 
+    @Test func categoryReadsDigestSchedulesAndPropertiesAsTheServerSendsThem() throws {
+        let category = try JSONDecoder().decode(
+            SuprSend.Category.self, from: Data(Self.billingJSON(selected: "daily").utf8))
+
+        // The option with a frequency this SDK doesn't know is skipped; the rest are kept.
+        let options = try #require(category.digestScheduleOptions)
+        #expect(options.map(\.id) == ["daily", "weekdays", "immediately"])
+        #expect(options[0].isUserSelected)
+        #expect(options[0].time?.editPolicy == .editable)
+        #expect(options[0].time?.defaultValue == "01:00")
+        #expect(options[0].time?.value == nil)
+        #expect(options[1].weekdays?.defaultValue == [.monday, .tuesday, .wednesday, .thursday, .friday])
+        #expect(options[2].frequency == .instantly)
+        #expect(options[2].interval == 0)
+
+        #expect(category.digestSchedule?.id == "daily")
+        #expect(category.digestSchedule?.interval == 1)
+        #expect(category.digestSchedule?.time?.value == "01:00")
+
+        #expect(category.propertyList?.map(\.key) == ["threshold", "retries"])
+        #expect(category.propertyList?.last?.defaultValue == .number(3))
+    }
+
+    // "" means "not set" for every field of a schedule, as in the Android SDK: it must not drop the option.
+    @Test func emptyTextIsAnUnsetValueForEveryScheduleField() throws {
+        let json = """
+            {
+              "name": "Billing", "category": "billing", "preference": "opt_in", "is_editable": true,
+              "digest_schedule_options": {
+                "options": [
+                  {
+                    "id": "monthly", "label": "Every month", "frequency": "monthly", "interval": 1,
+                    "time": {"edit_policy": "editable", "default_value": "09:00", "value": ""},
+                    "dtstart": {"edit_policy": "editable", "default_value": "2026-01-01T00:00:00Z", "value": ""},
+                    "weekdays": {"edit_policy": "editable", "default_value": ["mo"], "value": ""},
+                    "monthdays": {"edit_policy": "editable", "default_value": [{"pos": 1}], "value": ""},
+                    "is_default": true, "is_user_selected": false
+                  },
+                  {
+                    "id": "weekly", "label": "Every week", "frequency": "weekly", "interval": 1,
+                    "weekdays": {"edit_policy": "editable", "default_value": ["mo"], "value": ["fr"]},
+                    "is_default": false, "is_user_selected": true
+                  }
+                ]
+              }
+            }
+            """
+        let category = try JSONDecoder().decode(SuprSend.Category.self, from: Data(json.utf8))
+
+        let options = try #require(category.digestScheduleOptions)
+        #expect(options.map(\.id) == ["monthly", "weekly"])
+        #expect(options[0].time?.value == nil)
+        #expect(options[0].dtstart?.value == nil)
+        #expect(options[0].weekdays?.value == nil)
+        #expect(options[0].weekdays?.defaultValue == [.monday])
+        #expect(options[0].monthdays?.value == nil)
+        #expect(options[0].monthdays?.defaultValue == [MonthDay(pos: 1)])
+        // A value the user did set is still read.
+        #expect(options[1].weekdays?.value == [.friday])
+    }
+
+    // The React Native and Flutter SDKs pass this encoding on to their own parsers.
+    @Test func encodedCategoryCarriesSchedulesAndPropertiesAsLists() throws {
+        let category = try JSONDecoder().decode(
+            SuprSend.Category.self, from: Data(Self.billingJSON(selected: "daily").utf8))
+
+        let encoded = try JSONEncoder().encode(category)
+        let json = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        let options = try #require(json["digest_schedule_options"] as? [[String: Any]])
+        #expect(options.map { $0["id"] as? String } == ["daily", "weekdays", "immediately"])
+        #expect(options[0]["interval"] as? Int == 1)
+        #expect(options[2]["interval"] == nil)
+        #expect((json["properties"] as? [[String: Any]])?.count == 2)
+
+        let decodedAgain = try JSONDecoder().decode(SuprSend.Category.self, from: encoded)
+        #expect(decodedAgain.digestScheduleOptions?.map(\.id) == ["daily", "weekdays", "immediately"])
+        #expect(decodedAgain.digestSchedule?.time?.value == "01:00")
+        #expect(decodedAgain.propertyList?.count == 2)
+    }
+
+    @Test func digestUpdateReplacesTheScheduleInEffect() async throws {
+        let backend = MockBackend { request in
+            switch (request.httpMethod, Self.endpoint(request)) {
+            case ("GET", "/"):
+                return .json(
+                    #"{"sections":[{"name":"s","subcategories":["# + Self.billingJSON(selected: "daily") + "]}]}")
+            case ("PATCH", "/category/billing/"):
+                return .json(Self.billingJSON(selected: "immediately"))
+            default:
+                return .ok
+            }
+        }
+        let client = await backend.identifiedClient()
+        let preferences = client.user.preferences
+        _ = await preferences.getPreferences()
+        let billing = try #require(Self.category("billing", in: preferences.data))
+        #expect(billing.digestSchedule?.id == "daily")
+
+        let reply = await preferences.updateDigestScheduleInCategory(
+            category: "billing", digestSchedule: .init(id: "immediately"))
+
+        #expect(reply.status == .success)
+        #expect(billing.digestSchedule?.id == "immediately")
+        #expect(billing.digestScheduleOptions?.first(where: \.isUserSelected)?.id == "immediately")
+    }
+
     // MARK: - Helpers
 
     // Serves the seed on fetch and echoes the requested preference back on category updates.
@@ -268,6 +374,66 @@ struct PreferencesTests {
           }
         }
         """
+
+    // A category in the shapes the server sends: the offered schedules wrapped in `options`, plain values in
+    // `digest_schedule`, no `interval` on an `instantly` schedule, "" for an unset value, and `properties` as a list.
+    private static func billingJSON(selected: String) -> String {
+        let scheduleInEffect =
+            selected == "immediately"
+            ? """
+                {"id": "immediately", "label": "Immediately", "frequency": "instantly",
+                 "is_default": false, "is_user_selected": true}
+                """
+            : """
+                {"id": "daily", "label": "Every day", "frequency": "daily", "interval": 1, "time": "01:00",
+                 "is_default": true, "is_user_selected": true}
+                """
+        return """
+            {
+              "name": "Billing",
+              "category": "billing",
+              "preference": "opt_in",
+              "is_editable": true,
+              "channels": [{"channel": "email", "preference": "opt_in", "is_editable": true}],
+              "digest_schedule_options": {
+                "options": [
+                  {
+                    "id": "daily", "label": "Every day", "frequency": "daily", "interval": 1,
+                    "time": {"edit_policy": "editable", "default_value": "01:00", "value": ""},
+                    "is_default": true, "is_user_selected": \(selected == "daily")
+                  },
+                  {
+                    "id": "weekdays", "label": "Weekdays", "frequency": "weekly_mo2fr", "interval": 1,
+                    "time": {"edit_policy": "locked", "default_value": "00:00", "value": ""},
+                    "weekdays": {
+                      "edit_policy": "locked", "default_value": ["mo", "tu", "we", "th", "fr"], "value": null
+                    },
+                    "is_default": false, "is_user_selected": false
+                  },
+                  {
+                    "id": "yearly", "label": "Every year", "frequency": "yearly", "interval": 1,
+                    "is_default": false, "is_user_selected": false
+                  },
+                  {
+                    "id": "immediately", "label": "Immediately", "frequency": "instantly",
+                    "is_default": false, "is_user_selected": \(selected == "immediately")
+                  }
+                ]
+              },
+              "digest_schedule": \(scheduleInEffect),
+              "properties": [
+                {
+                  "key": "threshold", "label": "Threshold", "value_type": "string", "default_value": "100",
+                  "is_optional": false, "edit_policy": "editable", "is_overridden": false, "value": null
+                },
+                {
+                  "key": "retries", "label": "", "value_type": "integer", "default_value": 3,
+                  "is_optional": false, "edit_policy": "editable", "is_overridden": false, "value": null
+                }
+              ]
+            }
+            """
+    }
 
     private static let seedJSON = """
         {

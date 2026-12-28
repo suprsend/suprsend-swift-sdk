@@ -68,6 +68,22 @@ final class PreferenceViewModel: ObservableObject {
         if let body = resp.body { preferenceData = body }
     }
 
+    // Not debounced like the toggles: the SDK sends it right away, merges the server's reply into the local
+    // data and fires `.preferencesUpdated`, which refreshes the screen.
+    func updateDigestSchedule(_ schedule: SuprSend.CategoryDigestSchedule, in category: SuprSend.Category) {
+        Task { @MainActor in
+            let response = await SuprSend.shared.user.preferences.updateDigestScheduleInCategory(
+                category: category.category,
+                digestSchedule: .init(id: schedule.id),
+                args: .init(tenantId: tenant)
+            )
+            ToastCenter.shared.show(
+                response.status == .success
+                    ? "Digest set to \(schedule.label)"
+                    : response.error?.message ?? "Couldn't update the digest schedule")
+        }
+    }
+
     func updateOverallChannel(_ channel: SuprSend.ChannelPreference, restricted: Bool) {
         let resp = SuprSend.shared.user.preferences.updateOverallChannelPreference(
             channel: channel.channel,
@@ -192,10 +208,124 @@ private struct SubcategoryRow: View {
                 }
                 .padding(.top, 12)
             }
+
+            if let options = subcategory.digestScheduleOptions, !options.isEmpty {
+                DigestScheduleView(options: options, inEffect: subcategory.digestSchedule) { option in
+                    viewModel.updateDigestSchedule(option, in: subcategory)
+                }
+                .padding(.top, 12)
+            }
+
+            if let properties = subcategory.propertyList, !properties.isEmpty {
+                PropertyListView(properties: properties)
+                    .padding(.top, 12)
+            }
         }
         .padding(.top, 18)
         .padding(.bottom, 12)
         .overlay(Divider(), alignment: .bottom)
+    }
+}
+
+private struct DigestScheduleView: View {
+    let options: [SuprSend.CategoryDigestSchedule]
+    let inEffect: SuprSend.CategoryDigestSchedule?
+    let onSelect: (SuprSend.CategoryDigestSchedule) -> Void
+
+    // The user's choice, or the category's default schedule until they make one.
+    private var selectedID: String? {
+        (options.first(where: \.isUserSelected) ?? options.first(where: \.isDefault))?.id
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Digest")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Color(red: 0.24, green: 0.24, blue: 0.24))
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(options.enumerated()), id: \.offset) { _, option in
+                        DigestScheduleChip(label: option.label, selected: option.id == selectedID) {
+                            onSelect(option)
+                        }
+                    }
+                }
+            }
+
+            if let inEffect {
+                Text("In effect: \(inEffect.label) (\(Self.detail(inEffect)))")
+                    .font(.system(size: 12))
+                    .foregroundColor(Color(red: 0.42, green: 0.45, blue: 0.50))
+            }
+        }
+    }
+
+    private static func detail(_ schedule: SuprSend.CategoryDigestSchedule) -> String {
+        var parts = [schedule.frequency.rawValue]
+        if schedule.interval > 0 { parts.append("every \(schedule.interval)") }
+        if let time = schedule.time { parts.append("at \(time.value ?? time.defaultValue)") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+private struct DigestScheduleChip: View {
+    let label: String
+    let selected: Bool
+    let onTap: () -> Void
+
+    private static let accent = Color(red: 0.14, green: 0.39, blue: 0.92)
+
+    var body: some View {
+        Button(action: onTap) {
+            Text(label)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(selected ? Self.accent : Color(red: 0.42, green: 0.45, blue: 0.50))
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(selected ? Self.accent.opacity(0.12) : Color.clear)
+                .clipShape(Capsule())
+                .overlay(
+                    Capsule().stroke(selected ? Self.accent : Color(red: 0.71, green: 0.71, blue: 0.71), lineWidth: 0.5)
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+// Read-only: shows each property's value, or its default until the user sets one.
+private struct PropertyListView: View {
+    let properties: [SuprSend.CategoryProperties]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Properties")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Color(red: 0.24, green: 0.24, blue: 0.24))
+
+            ForEach(Array(properties.enumerated()), id: \.offset) { _, property in
+                Text(Self.line(property))
+                    .font(.system(size: 13))
+                    .foregroundColor(Color(red: 0.42, green: 0.45, blue: 0.50))
+            }
+        }
+    }
+
+    private static func line(_ property: SuprSend.CategoryProperties) -> String {
+        let name = property.label.isEmpty ? property.key : property.label
+        let value = text(property.value ?? property.defaultValue)
+        return "\(name): \(value)\(property.isOverridden ? "" : " (default)")"
+    }
+
+    private static func text(_ value: SuprSend.PropertyValue) -> String {
+        switch value {
+        case .string(let string): return string
+        // A whole number is shown without ".0". `Int(exactly:)` is nil for a fraction or a number too large
+        // for Int, which is then shown as it is.
+        case .number(let number): return Int(exactly: number).map { String($0) } ?? String(number)
+        case .list(let items): return items.joined(separator: ", ")
+        }
     }
 }
 

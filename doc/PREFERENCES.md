@@ -208,7 +208,8 @@ struct Category: Codable {
  var isEditable: Bool
  var channels: [CategoryChannel]?
  var digestSchedule: CategoryDigestSchedule?
- var properties: CategoryProperties?
+ var digestScheduleOptions: [CategoryDigestSchedule]?
+ var propertyList: [CategoryProperties]?
 
   enum CodingKeys: String, CodingKey {
     case name
@@ -218,7 +219,8 @@ struct Category: Codable {
     case isEditable = "is_editable"
     case channels
     case digestSchedule = "digest_schedule"
-    case properties
+    case digestScheduleOptions = "digest_schedule_options"
+    case propertyList = "properties"
   }
 }
 ```
@@ -231,8 +233,9 @@ struct Category: Codable {
 | preference      | This key indicates if the category's preference switch is on or off. Get **OPT_IN** when the switch is on and **OPT_OUT** when the switch is off                                                                                                                                  |
 | is_editable     | Indicates if the preference switch button is disabled or not. If its value is false then the preference setting for that category can't be edited                                                                                                                                 |
 | channels        | data of all category channels to be shown below the sub-category. Loop through it to show checkboxes under every subcategory item.                                                                                                                                                |
-| digest_schedule | Digest schedule for the category, if one is configured: `id`, `label`, `frequency`, `interval`, plus `time`, `dtstart`, `weekdays` and `monthdays` fields that each carry `edit_policy`, `default_value` and the user's `value`. Update it with `updateDigestScheduleInCategory`. |
-| properties      | Custom property configured on the category, if any: `key`, `label`, `value_type`, `edit_policy`, `default_value`, the user's `value`, and `choices` for choice types. Update it with `updatePropertiesInCategory`.                                                                |
+| digest_schedule         | Digest schedule in effect for the category, if one is configured: `id`, `label`, `frequency`, `interval` (0 for `instantly`), plus the `time`, `dtstart`, `weekdays` and `monthdays` in effect. |
+| digest_schedule_options | Digest schedules the user can choose from (`digestScheduleOptions`). Each has the same keys, and its `time`, `dtstart`, `weekdays` and `monthdays` fields carry `edit_policy`, `default_value` and the user's `value`. `is_user_selected` marks the chosen one. Update it with `updateDigestScheduleInCategory`. |
+| properties              | Custom properties configured on the category (`propertyList`), one entry per property: `key`, `label`, `value_type`, `edit_policy`, `default_value`, the user's `value`, and `choices` for choice types. Update them with `updatePropertiesInCategory`. |
 
 ### 1.3 Category channels (sections -> sub-categories -> channels)
 
@@ -364,7 +367,7 @@ enum ChannelLevelPreferenceOptions: String, Codable {
 
 ### Update digest schedule in category
 
-Changes how often the user receives a digest for a category. Pass the `id` from the category's `digestSchedule` and only the fields you want to change; a field can be changed when its `editPolicy` is `editable`. Unlike the preference toggles above, this call is not debounced: the request is sent immediately and the method waits for it. On success the returned response's `body` is the server's updated `Category`. That category is also merged into the local preference data, and `.preferencesUpdated` fires with the full data. On failure the returned response carries the error and `.preferencesError` fires.
+Changes how often the user receives a digest for a category. Pass the `id` of one of the category's `digestScheduleOptions` and only the fields you want to change; a field can be changed when its `editPolicy` is `editable`. Unlike the preference toggles above, this call is not debounced: the request is sent immediately and the method waits for it. On success the returned response's `body` is the server's updated `Category`. That category is also merged into the local preference data, and `.preferencesUpdated` fires with the full data. On failure the returned response carries the error and `.preferencesError` fires.
 
 ```swift
 await SuprSend.shared.user.preferences.updateDigestScheduleInCategory(
@@ -381,7 +384,7 @@ await SuprSend.shared.user.preferences.updateDigestScheduleInCategory(
 
 ### Update properties in category
 
-Sets the user's value for a custom property on a category. Take `key`, `valueType` and `choices` from the category's `properties`. Values are `.string`, `.number` or `.list` of strings. Like the digest schedule call, this is sent immediately, not debounced.
+Sets the user's value for a custom property on a category. Take `key`, `valueType` and `choices` from an entry of the category's `propertyList`. Values are `.string`, `.number` or `.list` of strings. Like the digest schedule call, this is sent immediately, not debounced.
 
 ```swift
 await SuprSend.shared.user.preferences.updatePropertiesInCategory(
