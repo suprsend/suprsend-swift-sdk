@@ -547,7 +547,8 @@ public class Preferences {
     /// Used to update user's category level digest schedule. Sent immediately, not debounced.
     /// - Parameters:
     ///   - category: The ID of the category to update.
-    ///   - digestSchedule: The schedule fields to apply. `id` must match the category's ``Category/digestSchedule``.
+    ///   - digestSchedule: The schedule fields to apply. `id` must be one of the category's
+    ///     ``Category/digestScheduleOptions``.
     ///   - args: Arguments for the request. Defaults to `nil`.
     /// - Returns: The server's updated category, which is also merged into the local preference data.
     public func updateDigestScheduleInCategory(
@@ -573,7 +574,7 @@ public class Preferences {
     /// Used to update user's category level properties. Sent immediately, not debounced.
     /// - Parameters:
     ///   - category: The ID of the category to update.
-    ///   - properties: Property values to apply. Keys come from the category's ``Category/properties``.
+    ///   - properties: Property values to apply. Keys come from the category's ``Category/propertyList``.
     ///   - args: Arguments for the request. Defaults to `nil`.
     /// - Returns: The server's updated category, which is also merged into the local preference data.
     public func updatePropertiesInCategory(

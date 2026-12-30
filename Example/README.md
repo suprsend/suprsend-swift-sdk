@@ -8,7 +8,9 @@ from this repository as a local Swift Package.
 - **Login screen** — enter a distinct id to identify the user
 - **Home screen** — buttons for Preferences, Inbox, Add/Remove email, Track event, Logout
 - **Preferences screen** — category and channel-level notification preferences
-  (toggle, channel chips, expandable "All / Required" per-channel controls)
+  (toggle, channel chips, expandable "All / Required" per-channel controls),
+  plus each category's digest schedule options (tap one to choose it) and its
+  custom properties
 - **Inbox screen** — feed-backed inbox with stores (All / Unread / Archived /
   Transactional / custom tag), real-time updates over socket, mark as
   read/unread/archived, pagination, badge counts

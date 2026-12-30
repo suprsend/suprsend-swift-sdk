@@ -68,11 +68,19 @@ public class Category: Codable {
     /// An array of subcategories (optional)
     public internal(set) var channels: [CategoryChannel]?
 
-    /// Digest schedule configured for this category (optional)
+    /// Digest schedule in effect for this category (optional). Its fields hold the values in effect:
+    /// `defaultValue` and `value` are the same and `editPolicy` is nil.
     public internal(set) var digestSchedule: CategoryDigestSchedule?
 
-    /// Custom property configured for this category (optional)
-    public internal(set) var properties: CategoryProperties?
+    /// Digest schedules the user can choose from for this category (optional)
+    public internal(set) var digestScheduleOptions: [CategoryDigestSchedule]?
+
+    /// Custom properties configured for this category, one entry per property (optional)
+    public internal(set) var propertyList: [CategoryProperties]?
+
+    /// The first entry of ``propertyList``.
+    @available(*, deprecated, message: "A category can have several properties: use propertyList")
+    public var properties: CategoryProperties? { propertyList?.first }
 
     enum CodingKeys: String, CodingKey {
         case name
@@ -82,7 +90,8 @@ public class Category: Codable {
         case isEditable = "is_editable"
         case channels
         case digestSchedule = "digest_schedule"
-        case properties
+        case digestScheduleOptions = "digest_schedule_options"
+        case propertyList = "properties"
     }
 
     public required init(from decoder: any Decoder) throws {
@@ -95,7 +104,10 @@ public class Category: Codable {
         channels = try container.decodeIfPresent([CategoryChannel].self, forKey: .channels)
         // Lenient: an unexpected shape for these newer fields must not fail the whole preferences response.
         digestSchedule = try? container.decodeIfPresent(CategoryDigestSchedule.self, forKey: .digestSchedule)
-        properties = try? container.decodeIfPresent(CategoryProperties.self, forKey: .properties)
+        digestScheduleOptions = (try? container.decodeIfPresent(
+            LenientList<CategoryDigestSchedule>.self, forKey: .digestScheduleOptions))?.items
+        propertyList = (try? container.decodeIfPresent(
+            LenientList<CategoryProperties>.self, forKey: .propertyList))?.items
     }
 
     func merge(from other: Category) {
@@ -106,7 +118,39 @@ public class Category: Codable {
         description = other.description ?? description
         channels = other.channels ?? channels
         digestSchedule = other.digestSchedule ?? digestSchedule
-        properties = other.properties ?? properties
+        digestScheduleOptions = other.digestScheduleOptions ?? digestScheduleOptions
+        propertyList = other.propertyList ?? propertyList
+    }
+}
+
+/// A list read from any of the shapes these fields arrive in. An entry that can't be read is skipped, so it
+/// doesn't hide the others.
+private struct LenientList<Item: Decodable>: Decodable {
+    let items: [Item]
+
+    private struct Entry: Decodable {
+        let item: Item?
+
+        init(from decoder: any Decoder) throws {
+            item = try? Item(from: decoder)
+        }
+    }
+
+    private enum WrapperKeys: String, CodingKey {
+        case options
+    }
+
+    init(from decoder: any Decoder) throws {
+        if let entries = try? [Entry](from: decoder) {
+            // A plain list: `properties` from the server, and both fields as this SDK encodes them.
+            items = entries.compactMap(\.item)
+        } else if let wrapper = try? decoder.container(keyedBy: WrapperKeys.self), wrapper.contains(.options) {
+            // `digest_schedule_options` from the server: {"options": [...]}.
+            items = try wrapper.decode([Entry].self, forKey: .options).compactMap(\.item)
+        } else {
+            // A single object, the shape earlier SDK versions read `properties` in.
+            items = [try Item(from: decoder)]
+        }
     }
 }
 
@@ -148,13 +192,36 @@ public struct DigestScheduleField<Value: Codable>: Codable {
         case defaultValue = "default_value"
         case value
     }
+
+    public init(from decoder: any Decoder) throws {
+        guard let container = try? decoder.container(keyedBy: CodingKeys.self) else {
+            // The schedule in effect carries the plain value, e.g. "time": "01:00".
+            let plain = try decoder.singleValueContainer().decode(Value.self)
+            editPolicy = nil
+            defaultValue = plain
+            value = plain
+            return
+        }
+        editPolicy = try container.decodeIfPresent(EditPolicy.self, forKey: .editPolicy)
+        defaultValue = try container.decode(Value.self, forKey: .defaultValue)
+        // The server sends "" for a value the user hasn't set. Checked before the value is read as its own
+        // type, so it holds for the list fields too.
+        if (try? container.decode(String.self, forKey: .value))?.isEmpty == true {
+            value = nil
+        } else {
+            value = try container.decodeIfPresent(Value.self, forKey: .value)
+        }
+    }
 }
 
 public struct CategoryDigestSchedule: Codable {
     public let id: String
     public let label: String
     public let frequency: DigestFrequency
-    public let interval: Int
+    /// Repeat interval in `frequency` units; 0 for `.instantly`, which has none.
+    public var interval: Int { intervalIfAny ?? 0 }
+    // Optional in storage so an `instantly` schedule can be read, and is encoded without the key again.
+    private let intervalIfAny: Int?
     public let weekdays: DigestScheduleField<[WeekDay]>?
     public let monthdays: DigestScheduleField<[MonthDay]>?
     public let time: DigestScheduleField<String>?
@@ -163,7 +230,8 @@ public struct CategoryDigestSchedule: Codable {
     public let isUserSelected: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, label, frequency, interval, weekdays, monthdays, time, dtstart
+        case id, label, frequency, weekdays, monthdays, time, dtstart
+        case intervalIfAny = "interval"
         case isDefault = "is_default"
         case isUserSelected = "is_user_selected"
     }
