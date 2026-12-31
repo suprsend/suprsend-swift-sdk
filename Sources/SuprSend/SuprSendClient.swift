@@ -231,7 +231,7 @@ public class SuprSendClient: NSObject {
                     insertID: UUID().uuidString,
                     time: Utils.shared.epochMs(),
                     distinctID: distinctID,
-                    properties: .init(["$identified_id": distinctID]),
+                    properties: .init(["$identified_id": distinctID, "$anon_id": distinctID]),
                     tenantId: self.tenantId
                 )
             )

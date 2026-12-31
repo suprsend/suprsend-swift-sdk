@@ -20,6 +20,9 @@ struct ClientTests {
         #expect(identifies.count == 1)
         #expect(identifies.first?["distinct_id"] as? String == distinctID)
         #expect(identifies.first?["tenant_id"] as? String == "tenant-a")
+        let properties = identifies.first?["properties"] as? [String: Any]
+        #expect(properties?["$identified_id"] as? String == distinctID)
+        #expect(properties?["$anon_id"] as? String == distinctID)
     }
 
     @Test func identifyRejectsDifferentUserUntilReset() async {
